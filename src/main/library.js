@@ -21,6 +21,8 @@ function metaOf(book) {
     })),
     pageCount: book.pages.length,
     pageLabels: book.pages.map((p) => p.label || ''),
+    // 每页的正文长度，渲染层据此换算全书阅读进度（epub 的页没有 length，按 1 计）
+    weights: book.pages.map((p) => p.length || 1),
     startPage: book.startPage || 0
   };
   if (book.type === 'txt') {

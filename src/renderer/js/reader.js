@@ -13,6 +13,8 @@ Fish.reader = (() => {
   let book = null;
   /** { byPage: Map<pageIndex, Chapter[]>, pages: number[] } 按页索引章节，避免每帧线性扫描 */
   let chapterIndexMap = null;
+  /** 每页权重的累加和，weightPrefix[i] 等于前 i 页的权重之和 */
+  let weightPrefix = null;
   let scroller = null;
   let pagesEl = null;
   let phantomTopEl = null;
@@ -368,11 +370,29 @@ Fish.reader = (() => {
     return String(value).replace(/["\\]/g, '\\$&');
   }
 
-  /** 整体进度按实际滚动位置算，单页文件（分章 txt）也能连续变化 */
-  function scrollPercent() {
-    const max = scroller.scrollHeight - scroller.clientHeight;
-    if (max <= 0) return 100;
-    return Math.max(0, Math.min(100, Math.round((scroller.scrollTop / max) * 100)));
+  /** 全书进度：以每页正文长度为权重，页内再按滚动位置插值 */
+  function bookPercent() {
+    if (!book || !weightPrefix || weightPrefix.length < 2) return 0;
+    const total = weightPrefix[weightPrefix.length - 1];
+    if (total <= 0) return 0;
+    const el = loaded.get(current);
+    let frac = 0;
+    if (el) {
+      const h = el.offsetHeight || 0;
+      if (h > 0) frac = util.clamp((scroller.scrollTop - topOf(el)) / h, 0, 1);
+    }
+    const before = weightPrefix[current] || 0;
+    const own = weightPrefix[current + 1] - before;
+    return Math.max(0, Math.min(100, Math.round(((before + frac * own) / total) * 100)));
+  }
+
+  function buildWeightPrefix() {
+    const weights = (book && book.weights) || [];
+    weightPrefix = new Array(weights.length + 1);
+    weightPrefix[0] = 0;
+    for (let i = 0; i < weights.length; i += 1) {
+      weightPrefix[i + 1] = weightPrefix[i] + (weights[i] || 0);
+    }
   }
 
   function state() {
@@ -384,7 +404,7 @@ Fish.reader = (() => {
       pageCount: book.pageCount,
       chapter: ch,
       chapterTitle: ch >= 0 ? book.chapters[ch].title : labelFor(current),
-      percent: scrollPercent(),
+      percent: bookPercent(),
       offset: (() => {
         const el = loaded.get(current);
         return el ? Math.max(0, Math.round(scroller.scrollTop - topOf(el))) : 0;
@@ -430,6 +450,7 @@ Fish.reader = (() => {
       generation += 1;
       book = meta;
       buildChapterIndex();
+      buildWeightPrefix();
       reset();
       const page = progress
         ? Number(progress.pageIndex != null ? progress.pageIndex : progress.chapter) || 0
