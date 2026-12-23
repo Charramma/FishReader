@@ -15,7 +15,8 @@ const api = {
   },
   readPage: (index) => ipcRenderer.invoke('book:page', index),
 
-  saveProgress: (pageIndex, offset) => ipcRenderer.invoke('progress:save', { pageIndex, offset }),
+  saveProgress: (pageIndex, offset, pageHeight) =>
+    ipcRenderer.invoke('progress:save', { pageIndex, offset, pageHeight }),
   getProgress: (bookPath) => ipcRenderer.invoke('progress:get', bookPath),
 
   resizeStart: (edge) => ipcRenderer.invoke('win:resize-start', edge),

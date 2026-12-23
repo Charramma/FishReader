@@ -363,9 +363,9 @@
     });
   }
 
-  const saveProgress = util.debounce((bookPath, page, offset) => {
+  const saveProgress = util.debounce((bookPath, page, offset, pageHeight) => {
     // 防抖定时器可能在切书之后才触发，按书路径校验，避免把旧书进度写进新书
-    if (book && book.path === bookPath) window.fish.saveProgress(page, offset);
+    if (book && book.path === bookPath) window.fish.saveProgress(page, offset, pageHeight);
   }, 700);
 
   function applyBook(meta) {
@@ -394,7 +394,7 @@
     els.chapterName.textContent = state.chapterTitle || '';
     els.percent.textContent = `${state.percent}%`;
     if (state.chapter >= 0) Fish.toc.highlight(state.chapter);
-    saveProgress(book.path, state.page, state.offset);
+    saveProgress(book.path, state.page, state.offset, state.pageHeight);
   }
 
   /* ---------------- 启动 ---------------- */

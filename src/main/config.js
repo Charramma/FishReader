@@ -59,11 +59,11 @@ class ConfigStore {
     this.scheduleWrite();
   }
 
-  /** 记录某本书的阅读位置（页 + 页内偏移） */
-  saveProgress(bookPath, pageIndex, offset) {
+  /** 记录某本书的阅读位置（页 + 页内偏移；pageHeight 用于排版变化后按比例换算） */
+  saveProgress(bookPath, pageIndex, offset, pageHeight) {
     if (!bookPath) return;
     const progress = this.cache.progress;
-    progress[bookPath] = { pageIndex, offset, updatedAt: Date.now() };
+    progress[bookPath] = { pageIndex, offset, pageHeight: pageHeight || 0, updatedAt: Date.now() };
     const keys = Object.keys(progress);
     if (keys.length > MAX_PROGRESS_ENTRIES) {
       keys

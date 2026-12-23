@@ -63,7 +63,12 @@ module.exports = function registerIpc({ config, reader, registerHotkey, isHotkey
   ipcMain.handle('progress:save', (_event, payload) => {
     const book = library.currentBook();
     if (!book || !payload) return false;
-    config.saveProgress(book.path, Number(payload.pageIndex) || 0, Number(payload.offset) || 0);
+    config.saveProgress(
+      book.path,
+      Number(payload.pageIndex) || 0,
+      Number(payload.offset) || 0,
+      Number(payload.pageHeight) || 0
+    );
     return true;
   });
 

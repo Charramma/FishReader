@@ -44,7 +44,11 @@ function decodeBuffer(buffer) {
   })();
 
   if (bom) {
-    return { text: iconv.decode(buffer.subarray(bom.offset), bom.encoding), encoding: bom.encoding };
+    return {
+      text: iconv.decode(buffer.subarray(bom.offset), bom.encoding),
+      encoding: bom.encoding,
+      offset: bom.offset
+    };
   }
 
   const sample = buffer.subarray(0, Math.min(buffer.length, 1024 * 1024));
@@ -79,7 +83,12 @@ function decodeBuffer(buffer) {
   }
 
   if (!best) best = { text: buffer.toString('utf8'), encoding: 'utf-8', bad: 0 };
-  return { text: best.text, encoding: best.encoding };
+  return { text: best.text, encoding: best.encoding, offset: 0 };
+}
+
+/** 统一换行、去掉 NUL；缓存命中与首次解析都必须走同一套归一化，页区间才对得上 */
+function normalize(text) {
+  return text.replace(/\r\n?/g, '\n').replace(/\u0000/g, '');
 }
 
 /**
@@ -171,20 +180,58 @@ function buildPages(text) {
   return { pages, strategy: 'regex' };
 }
 
-async function openTxt(filePath) {
+async function openTxt(filePath, cache) {
   const stat = await fs.stat(filePath);
   if (!stat.isFile()) throw new Error('不是文件');
   if (stat.size > MAX_BYTES) {
     throw new Error(`文件过大（${(stat.size / 1048576).toFixed(1)} MB），上限 ${MAX_BYTES / 1048576} MB`);
   }
 
+  const cached = cache ? cache.read(filePath, stat) : null;
   const buffer = await fs.readFile(filePath);
-  const decoded = decodeBuffer(buffer);
-  let text = decoded.text;
-  const encoding = decoded.encoding;
 
-  text = text.replace(/\r\n?/g, '\n').replace(/\u0000/g, '');
-  const { pages, strategy } = buildPages(text);
+  let text;
+  let encoding;
+  let strategy;
+  let pages = null;
+
+  if (cached && typeof cached.encoding === 'string' && Array.isArray(cached.pages)) {
+    // 命中缓存：跳过 jschardet 探测与正则分章，只做一次解码
+    text = normalize(iconv.decode(cached.offset ? buffer.subarray(cached.offset) : buffer, cached.encoding));
+    const list = cached.pages.map(([title, start, end]) => ({ title, start, end }));
+    // 校验页区间与正文是否对得上：编码或内容变了都能被这几条拦住。
+    // 首页不一定从 0 开始（书首直接就是标题行时没有「开篇」页），
+    // 相邻两页之间又夹着下一章的标题行，因此只校验末页收尾在文本末尾 + 区间单调且不越界
+    if (
+      list.length &&
+      list[list.length - 1].end === text.length &&
+      list.every(
+        (p, i, arr) =>
+          p.end >= p.start && p.end <= text.length && (i === 0 || p.start >= arr[i - 1].start)
+      )
+    ) {
+      pages = list;
+      encoding = cached.encoding;
+      strategy = cached.strategy || 'regex';
+    }
+  }
+
+  if (!pages) {
+    const decoded = decodeBuffer(buffer);
+    text = normalize(decoded.text);
+    encoding = decoded.encoding;
+    const built = buildPages(text);
+    pages = built.pages;
+    strategy = built.strategy;
+    if (cache) {
+      cache.write(filePath, stat, {
+        encoding,
+        offset: decoded.offset || 0,
+        strategy,
+        pages: pages.map((p) => [p.title, p.start, p.end])
+      });
+    }
+  }
 
   pages.forEach((p, i) => {
     p.index = i;

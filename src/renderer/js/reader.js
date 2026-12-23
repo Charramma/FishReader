@@ -398,6 +398,7 @@ Fish.reader = (() => {
   function state() {
     if (!book) return { empty: true };
     const ch = chapterIndex();
+    const el = loaded.get(current);
     return {
       empty: false,
       page: current,
@@ -405,10 +406,9 @@ Fish.reader = (() => {
       chapter: ch,
       chapterTitle: ch >= 0 ? book.chapters[ch].title : labelFor(current),
       percent: bookPercent(),
-      offset: (() => {
-        const el = loaded.get(current);
-        return el ? Math.max(0, Math.round(scroller.scrollTop - topOf(el))) : 0;
-      })()
+      offset: el ? Math.max(0, Math.round(scroller.scrollTop - topOf(el))) : 0,
+      // 记下当前页高度：下次恢复时若排版变了（字号/行距/窗口宽），用它换算页内比例
+      pageHeight: el ? Math.round(el.offsetHeight) : 0
     };
   }
 
@@ -418,7 +418,24 @@ Fish.reader = (() => {
     if (target < book.pageCount - 1) await loadSafe(target + 1);
   }
 
-  async function jump(pageIndex, anchor, offset) {
+  /**
+   * 把滚动位置落到「目标页 + 页内偏移」。
+   * 偏移是像素值，只在排版没变时才等价于“同一行”：
+   * 若当前页高度与保存时相差超过 2%，按比例换算，避免字号或窗口宽度变化后跳到别的段落。
+   */
+  function seekWithin(page, anchor, offset, refHeight) {
+    let y = topOf(page);
+    const found = anchor ? page.querySelector(`[id="${cssEscape(anchor)}"]`) : null;
+    if (found) y = topOf(found);
+    let off = Math.max(0, offset || 0);
+    const h = page.offsetHeight || 0;
+    if (off && refHeight && h && Math.abs(h - refHeight) > Math.max(8, refHeight * 0.02)) {
+      off = Math.round(off * (h / refHeight));
+    }
+    scroller.scrollTop = Math.max(0, y + off);
+  }
+
+  async function jump(pageIndex, anchor, offset, refHeight) {
     if (!book) return;
     const target = util.clamp(pageIndex, 0, book.pageCount - 1);
     reset();
@@ -431,11 +448,13 @@ Fish.reader = (() => {
     await fillAround(target);
     const page = loaded.get(target);
     if (!page) return;
-    let y = topOf(page);
-    const found = anchor ? page.querySelector(`[id="${cssEscape(anchor)}"]`) : null;
-    if (found) y = topOf(found);
-    scroller.scrollTop = Math.max(0, y + (offset || 0));
+    seekWithin(page, anchor, offset, refHeight);
     await refresh();
+    // 布局稳定后再校一次：epub 图片等异步撑高页面时，按比例把偏移拉回原处
+    if (offset) {
+      const settled = loaded.get(target);
+      if (settled) seekWithin(settled, anchor, offset, refHeight);
+    }
   }
 
   const api = {
@@ -456,7 +475,8 @@ Fish.reader = (() => {
         ? Number(progress.pageIndex != null ? progress.pageIndex : progress.chapter) || 0
         : meta.startPage || 0;
       const offset = progress ? Number(progress.offset) || 0 : 0;
-      await jump(page, '', offset);
+      const refHeight = progress ? Number(progress.pageHeight) || 0 : 0;
+      await jump(page, '', offset, refHeight);
     },
     gotoChapter(index) {
       if (!book) return Promise.resolve();

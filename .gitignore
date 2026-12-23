@@ -23,3 +23,6 @@ desktop.ini
 # 本地环境变量
 .env
 .env.*
+
+# 其他
+AGENTS.md

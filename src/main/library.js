@@ -1,11 +1,20 @@
 'use strict';
 
 const path = require('path');
+const { app } = require('electron');
+const { BookCache } = require('./cache');
 const { openTxt, pageParagraphs } = require('./books/txt');
 const { openEpub, pageHtml, readResource } = require('./books/epub');
 
 /** 同一时刻只驻留一本书，换书时释放旧的解码结果 */
 let current = null;
+
+/** 解析结果缓存放在 userData 下，换版本或清空目录都不会影响书本身 */
+let bookCache = null;
+function cache() {
+  if (!bookCache) bookCache = new BookCache(path.join(app.getPath('userData'), 'cache', 'books'));
+  return bookCache;
+}
 
 function metaOf(book) {
   const meta = {
@@ -42,7 +51,7 @@ async function open(filePath) {
   if (ext === '.epub') {
     book = await openEpub(filePath);
   } else if (ext === '.txt') {
-    book = await openTxt(filePath);
+    book = await openTxt(filePath, cache());
   } else {
     throw new Error(`不支持的文件类型：${ext || '未知'}`);
   }
