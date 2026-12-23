@@ -373,6 +373,8 @@
     book = meta;
     els.empty.hidden = true;
     els.bookTitle.textContent = meta.title;
+    // 悬停标题即显示完整路径，不用把路径常驻在 380px 宽的工具条上
+    els.bookTitle.title = meta.path;
     els.loading.classList.add('on');
     Fish.toc.render(meta);
     return window.fish
