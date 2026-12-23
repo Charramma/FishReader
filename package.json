@@ -1,6 +1,6 @@
 {
   "name": "fishreader",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "description": "上班摸鱼看小说的 PC 迷你阅读器",
   "private": true,
   "main": "src/main/main.js",
@@ -8,7 +8,8 @@
   "license": "MIT",
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --win portable"
+    "dist": "electron-builder --win portable",
+    "test": "node --test"
   },
   "dependencies": {
     "fast-xml-parser": "^4.5.7",
