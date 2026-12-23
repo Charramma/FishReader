@@ -457,6 +457,19 @@ Fish.reader = (() => {
     }
   }
 
+  /**
+   * 窗口尺寸变化后重排：已裁剪页的高度是按旧宽度量的，
+   * 直接把当前页连同页内偏移按旧页高重新落位，避免回滚时占位高度错位。
+   */
+  async function reflow() {
+    if (!book) return;
+    const el = loaded.get(current);
+    const page = util.clamp(current, 0, book.pageCount - 1);
+    const offset = el ? Math.max(0, Math.round(scroller.scrollTop - topOf(el))) : 0;
+    const refHeight = el ? Math.round(el.offsetHeight) : 0;
+    await jump(page, '', offset, refHeight);
+  }
+
   const api = {
     init,
     get book() {
@@ -499,6 +512,7 @@ Fish.reader = (() => {
     scrollBy(px) {
       scroller.scrollBy({ top: px, behavior: 'auto' });
     },
+    reflow,
     refresh
   };
 

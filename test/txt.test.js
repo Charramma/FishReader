@@ -199,11 +199,11 @@ test('解析缓存：大小或修改时间变化后失效', async () => {
   const stat = fs.statSync(file);
 
   // 尺寸一致时按修改时间判定
-  assert.equal(cache.read(file, { size: stat.size, mtimeMs: stat.mtimeMs + 5000 }), null);
+  assert.equal(await cache.read(file, { size: stat.size, mtimeMs: stat.mtimeMs + 5000 }), null);
   // 修改时间一致时按大小判定
-  assert.equal(cache.read(file, { size: stat.size + 1, mtimeMs: stat.mtimeMs }), null);
+  assert.equal(await cache.read(file, { size: stat.size + 1, mtimeMs: stat.mtimeMs }), null);
   // 都对得上才命中
-  assert.ok(cache.read(file, { size: stat.size, mtimeMs: stat.mtimeMs }));
+  assert.ok(await cache.read(file, { size: stat.size, mtimeMs: stat.mtimeMs }));
 
   // 文件内容变化（大小变了）后重新解析，分章跟着更新
   fs.writeFileSync(file, '第一章 甲\n正文甲。\n第二章 乙\n正文乙。\n', 'utf8');

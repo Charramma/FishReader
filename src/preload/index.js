@@ -15,9 +15,14 @@ const api = {
   },
   readPage: (index) => ipcRenderer.invoke('book:page', index),
 
-  saveProgress: (pageIndex, offset, pageHeight) =>
-    ipcRenderer.invoke('progress:save', { pageIndex, offset, pageHeight }),
+  saveProgress: (payload) => ipcRenderer.invoke('progress:save', payload),
+  // 关闭窗口前用同步 IPC 兜底：异步 invoke 可能还没到主进程，渲染进程就销毁了
+  saveProgressNow: (payload) => ipcRenderer.sendSync('progress:save-sync', payload),
   getProgress: (bookPath) => ipcRenderer.invoke('progress:get', bookPath),
+
+  shelfList: () => ipcRenderer.invoke('shelf:list'),
+  shelfImport: () => ipcRenderer.invoke('shelf:import'),
+  shelfRemove: (bookPath) => ipcRenderer.invoke('shelf:remove', bookPath),
 
   resizeStart: (edge) => ipcRenderer.invoke('win:resize-start', edge),
   resizeStop: () => ipcRenderer.invoke('win:resize-stop'),

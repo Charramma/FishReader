@@ -1,7 +1,8 @@
 'use strict';
 
 const path = require('path');
-const { ipcMain } = require('electron');
+const fs = require('fs');
+const { ipcMain, dialog } = require('electron');
 const library = require('./library');
 
 const WRITABLE_KEYS = [
@@ -60,17 +61,68 @@ module.exports = function registerIpc({ config, reader, registerHotkey, isHotkey
 
   ipcMain.handle('book:page', (_event, index) => library.readPage(Number(index)));
 
-  ipcMain.handle('progress:save', (_event, payload) => {
-    const book = library.currentBook();
-    if (!book || !payload) return false;
+  const recordProgress = (payload) => {
+    if (!payload) return false;
+    // 优先用渲染层给的书路径：切书时主进程的 currentBook 可能已经换成新书，
+    // 而这条记录属于上一本书，按它自己的路径写才不会串
+    const current = library.currentBook();
+    const bookPath = typeof payload.bookPath === 'string' && payload.bookPath
+      ? payload.bookPath
+      : current && current.path;
+    if (!bookPath) return false;
     config.saveProgress(
-      book.path,
+      bookPath,
       Number(payload.pageIndex) || 0,
       Number(payload.offset) || 0,
-      Number(payload.pageHeight) || 0
+      Number(payload.pageHeight) || 0,
+      { title: payload.title, type: payload.type, percent: Number(payload.percent) || 0 }
     );
     return true;
+  };
+
+  ipcMain.handle('progress:save', (_event, payload) => recordProgress(payload));
+
+  // 关窗前渲染层用 sendSync 调这里，必须同步写回，否则窗口销毁后消息就丢了
+  ipcMain.on('progress:save-sync', (event, payload) => {
+    recordProgress(payload);
+    event.returnValue = true;
   });
+
+  /* ---------------- 书架：只读写进度记录，不动磁盘文件 ---------------- */
+
+  ipcMain.handle('shelf:list', () =>
+    config.shelfList().map((item) => ({
+      ...item,
+      exists: fs.existsSync(item.path)
+    }))
+  );
+
+  ipcMain.handle('shelf:import', async () => {
+    const result = await dialog.showOpenDialog(view(), {
+      title: '导入到书架',
+      properties: ['openFile', 'multiSelections'],
+      filters: [{ name: '小说文件', extensions: ['txt', 'epub'] }]
+    });
+    if (result.canceled || !result.filePaths.length) return { canceled: true, added: [], skipped: [] };
+
+    const added = [];
+    const skipped = [];
+    for (const file of result.filePaths) {
+      const ext = path.extname(file).toLowerCase();
+      if ((ext !== '.txt' && ext !== '.epub') || !fs.existsSync(file)) {
+        skipped.push(file);
+        continue;
+      }
+      const ok = config.addToShelf(file, {
+        title: path.basename(file, ext),
+        type: ext.slice(1)
+      });
+      (ok ? added : skipped).push(file);
+    }
+    return { canceled: false, added, skipped };
+  });
+
+  ipcMain.handle('shelf:remove', (_event, bookPath) => config.removeFromShelf(String(bookPath || '')));
 
   ipcMain.handle('progress:get', (_event, bookPath) => {
     const all = config.get('progress') || {};

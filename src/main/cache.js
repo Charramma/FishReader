@@ -1,6 +1,5 @@
 'use strict';
 
-const fs = require('fs');
 const fsp = require('fs/promises');
 const path = require('path');
 const crypto = require('crypto');
@@ -33,20 +32,20 @@ class BookCache {
     return path.join(this.dir, `${this.keyFor(filePath)}.json`);
   }
 
-  /** 同步读并校验；命中返回 data，未命中或校验失败返回 null */
-  read(filePath, stat) {
+  /** 异步读并校验；命中返回 data，未命中或校验失败返回 null */
+  async read(filePath, stat) {
     const file = this.pathFor(filePath);
     try {
-      const entry = JSON.parse(fs.readFileSync(file, 'utf8'));
+      const entry = JSON.parse(await fsp.readFile(file, 'utf8'));
       if (!entry || entry.format !== FORMAT) return null;
       // 键已忽略大小写，这里也按大小写不敏感比对，避免用不同大小写打开同一本书时白跑一次全量解析
       if (String(entry.path).toLowerCase() !== String(filePath).toLowerCase()) return null;
       if (entry.size !== stat.size) return null;
       if (entry.mtimeMs !== Math.round(stat.mtimeMs)) return null;
       // 访问时间用于淘汰排序，失败不影响命中
-      const now = new Date();
       try {
-        fs.utimesSync(file, now, now);
+        const now = new Date();
+        await fsp.utimes(file, now, now);
       } catch {
         /* ignore */
       }

@@ -187,7 +187,7 @@ async function openTxt(filePath, cache) {
     throw new Error(`文件过大（${(stat.size / 1048576).toFixed(1)} MB），上限 ${MAX_BYTES / 1048576} MB`);
   }
 
-  const cached = cache ? cache.read(filePath, stat) : null;
+  const cached = cache ? await cache.read(filePath, stat) : null;
   const buffer = await fs.readFile(filePath);
 
   let text;

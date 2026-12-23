@@ -58,7 +58,12 @@ function bootstrap() {
 
   const sendBook = (win, promise) => {
     promise.then(
-      (meta) => !win.isDestroyed() && win.webContents.send('book:opened', meta),
+      (meta) => {
+        if (win.isDestroyed()) return;
+        // 文件关联 / 第二个实例打开的书也要记住，下次启动才能自动恢复
+        config.set({ lastBook: meta.path });
+        win.webContents.send('book:opened', meta);
+      },
       (err) =>
         !win.isDestroyed() &&
         win.webContents.send('book:error', (err && err.message) || '打开失败')

@@ -502,6 +502,151 @@ body.dragover .empty {
   color: var(--fg-dim);
 }
 
+/* ---------- 书架抽屉（复用目录抽屉的滑出容器） ---------- */
+
+/* 抽屉底部操作条：顶部 30px 归工具条所有（z-index 更高），按钮必须放到下面才点得到 */
+.drawer-foot {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+  padding: 5px 6px;
+  border-top: 1px solid var(--line);
+}
+
+.drawer-foot .tb-btn {
+  padding: 6px 10px;
+}
+
+.shelf-list {
+  padding: 4px 0 12px;
+}
+
+.shelf-item {
+  position: relative;
+  display: block;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  font-family: var(--ui);
+  text-align: left;
+  padding: 8px 10px 10px 12px;
+  cursor: pointer;
+}
+
+.shelf-item:hover {
+  background: var(--hover);
+}
+
+.shelf-item.cur {
+  background: var(--active-bg);
+}
+
+/* 当前在读的那本：左侧一条淡蓝细条 */
+.shelf-item.cur::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 7px;
+  bottom: 7px;
+  width: 2px;
+  border-radius: 1px;
+  background: #5aa9ff;
+}
+
+.shelf-head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.shelf-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.shelf-badge {
+  flex: 0 0 auto;
+  font-size: 10px;
+  color: #5aa9ff;
+}
+
+.shelf-percent {
+  flex: 0 0 auto;
+  font-size: 11px;
+  color: var(--chrome-fg);
+}
+
+.shelf-item.missing .shelf-title {
+  color: var(--fg-dim);
+}
+
+.shelf-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 3px;
+  font-size: 10px;
+  color: var(--fg-dim);
+}
+
+.shelf-bar {
+  height: 2px;
+  margin-top: 5px;
+  border-radius: 1px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.shelf-bar i {
+  display: block;
+  height: 100%;
+  background: var(--fg-dim);
+}
+
+.shelf-del {
+  border: 0;
+  background: transparent;
+  color: var(--fg-dim);
+  font-family: var(--ui);
+  font-size: 10px;
+  padding: 1px 4px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.shelf-del:hover {
+  background: var(--hover);
+  color: var(--fg);
+}
+
+.shelf-del.confirm {
+  color: #ff6b6b;
+}
+
+.shelf-empty {
+  flex: 1 1 auto;
+  padding: 28px 12px;
+  text-align: center;
+  color: var(--fg-dim);
+  font-size: 12px;
+}
+
+.shelf-empty[hidden] {
+  display: none;
+}
+
+.shelf-empty p {
+  margin: 0 0 12px;
+}
+
 /* ---------- 底部状态条 ---------- */
 
 .statusbar {
